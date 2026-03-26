@@ -1,122 +1,212 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <title>Code Vault Cloud</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+<meta charset="UTF-8">
+<title>CampusSync</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+body {
+  background: linear-gradient(135deg,#0f172a,#1e293b);
+}
+.glass {
+  background: rgba(255,255,255,0.05);
+  backdrop-filter: blur(10px);
+}
+</style>
 </head>
 
-<body class="bg-gray-900 text-white min-h-screen p-6">
+<body class="text-white min-h-screen">
 
-  <h1 class="text-3xl font-bold mb-4">M5</h1>
+<!-- LOGIN -->
+<div id="loginPage" class="flex items-center justify-center h-screen">
+  <div class="glass p-6 rounded-xl w-80">
+    <h2 class="text-xl mb-4">CampusSync Login</h2>
 
-  <!-- Input -->
-  <div class="bg-gray-800 p-4 rounded mb-4">
-    <input id="title" placeholder="Enter title..." 
-      class="w-full p-2 mb-2 rounded bg-gray-700">
+    <input id="name" placeholder="Name" class="w-full p-2 mb-2 rounded bg-gray-800">
+    <select id="role" class="w-full p-2 mb-2 rounded bg-gray-800">
+      <option>Student</option>
+      <option>Faculty</option>
+      <option>Admin</option>
+    </select>
 
-    <textarea id="code" rows="6" placeholder="Paste your code..." 
-      class="w-full p-2 mb-2 rounded bg-gray-700"></textarea>
-
-    <button onclick="saveCode()" 
-      class="bg-blue-500 px-4 py-2 rounded">Save</button>
+    <button onclick="login()" class="w-full bg-blue-500 p-2 rounded">Enter</button>
   </div>
+</div>
 
-  <!-- Output -->
-  <h2 class="text-xl mb-2">Saved Codes</h2>
-  <div id="list"></div>
+<!-- APP -->
+<div id="app" class="hidden">
 
-  <script>
-    const API_KEY = "$2a$10$5SepU9r2PraMpGxplhm/Cu7O03sM2xA4p32tLGV0dQzhrnwl1S33K";
-    const BIN_ID = "69c2c84dc3097a1dd556ecce";
+<!-- HEADER -->
+<div class="flex justify-between p-4 bg-black/40">
+  <h1 class="text-2xl font-bold">CampusSync</h1>
+  <div id="userInfo"></div>
+</div>
 
-    // GET DATA
-    async function getCodes() {
-      const res = await fetch(`https://api.jsonbin.io/v3/b/${BIN_ID}/latest`, {
-        headers: { "X-Master-Key": API_KEY }
-      });
-      const data = await res.json();
-      return data.record.codes || [];
-    }
+<!-- MAIN -->
+<div class="flex">
 
-    // SAVE CODE
-    async function saveCode() {
-      const title = document.getElementById('title').value;
-      const code = document.getElementById('code').value;
+<!-- SIDEBAR -->
+<div class="w-60 p-4 space-y-3 glass">
+  <button onclick="setFeed('latest')">🏠 Home</button>
+  <button onclick="setFeed('trending')">🔥 Trending</button>
+  <button onclick="showProfile()">👤 Profile</button>
+</div>
 
-      if (!title || !code) {
-        alert("Enter both fields");
-        return;
-      }
+<!-- CONTENT -->
+<div class="flex-1 p-4">
 
-      const codes = await getCodes();
-      codes.push({ title, code });
+<!-- POST BOX -->
+<div class="glass p-4 rounded mb-4">
+  <textarea id="postText" placeholder="Share something..." class="w-full p-2 bg-gray-800 rounded mb-2"></textarea>
 
-      await fetch(`https://api.jsonbin.io/v3/b/${BIN_ID}`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Master-Key": API_KEY
-        },
-        body: JSON.stringify({ codes })
-      });
+  <select id="category" class="w-full p-2 bg-gray-800 rounded mb-2">
+    <option>Notes</option>
+    <option>Meme</option>
+    <option>Doubt</option>
+    <option>Announcement</option>
+    <option>Marketplace</option>
+  </select>
 
-      document.getElementById('title').value = "";
-      document.getElementById('code').value = "";
+  <label class="flex items-center gap-2 mb-2">
+    <input type="checkbox" id="anonymous"> Anonymous 🎭
+  </label>
 
-      displayCodes();
-    }
+  <button onclick="addPost()" class="bg-blue-500 px-4 py-2 rounded">Post</button>
+</div>
 
-    // DELETE CODE
-    async function deleteCode(index) {
-      const codes = await getCodes();
-      codes.splice(index, 1);
+<!-- FEED -->
+<div id="feed" class="space-y-4"></div>
 
-      await fetch(`https://api.jsonbin.io/v3/b/${BIN_ID}`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Master-Key": API_KEY
-        },
-        body: JSON.stringify({ codes })
-      });
+</div>
+</div>
+</div>
 
-      displayCodes();
-    }
+<script>
+let user = null;
+let posts = JSON.parse(localStorage.getItem("posts") || "[]");
+let feedMode = "latest";
 
-    // DISPLAY
-    async function displayCodes() {
-      const codes = await getCodes();
-      const list = document.getElementById('list');
-      list.innerHTML = "";
+// LOGIN
+function login(){
+  user = {
+    name: document.getElementById("name").value,
+    role: document.getElementById("role").value
+  };
 
-      codes.forEach((item, index) => {
-        const div = document.createElement('div');
-        div.className = "bg-gray-800 p-4 mb-2 rounded";
+  document.getElementById("loginPage").classList.add("hidden");
+  document.getElementById("app").classList.remove("hidden");
 
-        const title = document.createElement('h3');
-        title.className = "font-bold";
-        title.innerText = item.title;
+  document.getElementById("userInfo").innerText =
+    user.name + " (" + user.role + ")";
 
-        const pre = document.createElement('pre');
-        pre.className = "bg-gray-700 p-2 rounded overflow-x-auto";
-        pre.innerText = item.code;
+  renderFeed();
+}
 
-        const delBtn = document.createElement('button');
-        delBtn.innerText = "Delete";
-        delBtn.className = "mt-2 bg-red-500 px-2 py-1 rounded";
-        delBtn.onclick = () => deleteCode(index);
+// ADD POST
+function addPost(){
+  const text = document.getElementById("postText").value;
+  const category = document.getElementById("category").value;
+  const anonymous = document.getElementById("anonymous").checked;
 
-        div.appendChild(title);
-        div.appendChild(pre);
-        div.appendChild(delBtn);
+  if(!text) return;
 
-        list.appendChild(div);
-      });
-    }
+  posts.unshift({
+    text,
+    category,
+    user: anonymous ? "Anonymous 🎭" : user.name,
+    role: user.role,
+    likes:0,
+    comments:[],
+    time: Date.now()
+  });
 
-    displayCodes();
-  </script>
+  save();
+  renderFeed();
+}
+
+// LIKE
+function likePost(i){
+  posts[i].likes++;
+  save();
+  renderFeed();
+}
+
+// COMMENT
+function commentPost(i){
+  const c = prompt("Comment:");
+  if(!c) return;
+
+  posts[i].comments.push(c);
+  save();
+  renderFeed();
+}
+
+// DELETE
+function deletePost(i){
+  if(posts[i].user !== user.name && user.role !== "Admin") return;
+  posts.splice(i,1);
+  save();
+  renderFeed();
+}
+
+// SAVE
+function save(){
+  localStorage.setItem("posts", JSON.stringify(posts));
+}
+
+// FEED MODE
+function setFeed(mode){
+  feedMode = mode;
+  renderFeed();
+}
+
+// RENDER
+function renderFeed(){
+  const feed = document.getElementById("feed");
+  feed.innerHTML = "";
+
+  let data = [...posts];
+
+  if(feedMode==="trending"){
+    data.sort((a,b)=>b.likes - a.likes);
+  }
+
+  data.forEach((p,i)=>{
+    const div = document.createElement("div");
+    div.className = "glass p-4 rounded hover:scale-[1.01] transition";
+
+    let roleColor = "🟢";
+    if(p.role==="Faculty") roleColor="🔵";
+    if(p.role==="Admin") roleColor="🔴";
+
+    div.innerHTML = `
+      <div class="flex justify-between">
+        <span class="font-bold">${p.user} ${roleColor}</span>
+        <span class="text-sm text-gray-400">${p.category}</span>
+      </div>
+
+      <p class="mt-2">${p.text}</p>
+
+      <div class="mt-3 flex gap-4">
+        <button onclick="likePost(${i})">❤️ ${p.likes}</button>
+        <button onclick="commentPost(${i})">💬 ${p.comments.length}</button>
+        <button onclick="deletePost(${i})">🗑️</button>
+      </div>
+
+      <div class="mt-2 text-sm text-gray-400">
+        ${p.comments.map(c=>`<div>• ${c}</div>`).join("")}
+      </div>
+    `;
+
+    feed.appendChild(div);
+  });
+}
+
+// PROFILE
+function showProfile(){
+  alert("Profile system expandable later 🚀");
+}
+</script>
 
 </body>
 </html>
